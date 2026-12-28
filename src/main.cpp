@@ -16,12 +16,12 @@
 #include "../headers/test.h"
 
 void print_usage() {
-    std::cerr << "Uso:" << std::endl
-              << "  disassembler <arquivo.hex>                mapeia as partições e desassembla" << std::endl
-              << "  disassembler --partitions <arquivo.hex>   mostra só o mapa de partições" << std::endl
-              << "  disassembler --linear <arquivo.hex>       ignora o mapa e decodifica em sequência" << std::endl
-              << "  disassembler --dump <arquivo.hex>         mostra também as words lidas" << std::endl
-              << "  disassembler --test                       executa os testes internos" << std::endl;
+    std::cerr << "Usage:" << std::endl
+              << "  disassembler <file.hex>                maps the partitions and disassembles" << std::endl
+              << "  disassembler --partitions <file.hex>   shows only the partition map" << std::endl
+              << "  disassembler --linear <file.hex>       ignores the map and decodes in sequence" << std::endl
+              << "  disassembler --dump <file.hex>         also shows the words read" << std::endl
+              << "  disassembler --test                    runs the internal tests" << std::endl;
 }
 
 /*
@@ -73,7 +73,7 @@ int run(packet_instructions *p_inst, const std::string &option, const std::strin
     try {
         segments = readHexFile(file_name);
     } catch(const FileException &e) {
-        std::cerr << "Erro: " << e.what() << std::endl;
+        std::cerr << "Error: " << e.what() << std::endl;
         return 1;
     }
 

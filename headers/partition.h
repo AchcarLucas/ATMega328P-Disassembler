@@ -46,10 +46,10 @@ struct partition_map {
 
 std::string partition_name(partition_type type) {
     switch(type) {
-        case PARTITION_VECTORS: return "VETORES";
-        case PARTITION_APPLICATION: return "APLICAÇÃO";
+        case PARTITION_VECTORS: return "VECTORS";
+        case PARTITION_APPLICATION: return "APPLICATION";
         case PARTITION_BOOTLOADER: return "BOOTLOADER";
-        default: return "DADOS / NÃO ALCANÇADO";
+        default: return "DATA / NOT REACHED";
     }
 }
 
@@ -245,22 +245,22 @@ void print_warning(const std::string &message, std::vector<PC> addresses) {
     std::sort(addresses.begin(), addresses.end());
     addresses.erase(std::unique(addresses.begin(), addresses.end()), addresses.end());
 
-    std::cout << "Aviso: " << message << ":";
+    std::cout << "Warning: " << message << ":";
     for(size_t a = 0; a < addresses.size(); ++a)
         std::cout << " " << hex_format(addresses[a] * WORD);
     std::cout << std::endl;
 }
 
 void print_partitions(const partition_map &map) {
-    std::cout << "Partições (endereços em bytes)" << std::endl;
+    std::cout << "Partitions (byte addresses)" << std::endl;
     for(size_t p = 0; p < map.partitions.size(); ++p) {
         const partition &part = map.partitions[p];
         std::cout << "  " << format_range(part) << "  "
                   << std::dec << std::setw(6) << std::setfill(' ') << (part.last - part.first + 1) * WORD
                   << " bytes  " << partition_name(part.type) << std::endl;
     }
-    print_warning("saltos indiretos, o destino pode estar em uma parte não alcançada", map.indirect);
-    print_warning("instruções que continuam fora do arquivo", map.outside);
-    print_warning("opcodes inválidos alcançados pelo programa", map.unknown);
-    print_warning("instruções sobrepostas a outras", map.overlap);
+    print_warning("indirect jumps, the target may be in a part not reached", map.indirect);
+    print_warning("instructions that continue outside the file", map.outside);
+    print_warning("invalid opcodes reached by the program", map.unknown);
+    print_warning("instructions overlapping others", map.overlap);
 }

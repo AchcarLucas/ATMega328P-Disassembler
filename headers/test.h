@@ -141,12 +141,12 @@ int test_decode(packet_instructions *p_inst) {
         std::string text = i->mnemonic_assembly;
         delete i;
         failed += test_if(text == cases[c].expected, "decode",
-                          text == cases[c].expected ? text : text + " (esperado: " + cases[c].expected + ")");
+                          text == cases[c].expected ? text : text + " (expected: " + cases[c].expected + ")");
     }
 
     // JMP na última word do arquivo: falta a segunda parte
     inst *i = decode_instruction(p_inst, 0, 0x940C, 0x940C0000, false);
-    failed += test_if(i->mnemonic_assembly == ".WORD 0x940c" && i->pc == 1, "decode", "JMP cortado no fim");
+    failed += test_if(i->mnemonic_assembly == ".WORD 0x940c" && i->pc == 1, "decode", "JMP truncated at the end");
     delete i;
     return failed;
 }
@@ -179,7 +179,7 @@ int test_map(packet_instructions *p_inst, const std::string &name, const std::ve
     partition_map map = build_partitions(p_inst, segments);
     std::string found = describe_map(map);
     bool ok = found == expected && map.outside.size() == outside && map.indirect.size() == indirect;
-    return test_if(ok, "partition", ok ? name : name + ": " + found + " (esperado: " + expected + ")");
+    return test_if(ok, "partition", ok ? name : name + ": " + found + " (expected: " + expected + ")");
 }
 
 #define SEGMENT(address, words) make_segment(address, words, sizeof(words) / sizeof(words[0]))
@@ -191,25 +191,25 @@ int test_partitions(packet_instructions *p_inst) {
     int failed = 0;
 
     const unsigned short data[] = { 0xC002, 0xFFFF, 0x1234, 0x9508 };           // RJMP, dados, RET
-    failed += test_map(p_inst, "dados entre funções", { SEGMENT(0, data) }, "0 3 | A:0-0 D:1-2 A:3-3");
+    failed += test_map(p_inst, "data between functions", { SEGMENT(0, data) }, "0 3 | A:0-0 D:1-2 A:3-3");
 
     const unsigned short skip[] = { 0xFC00, 0x940C, 0x0005, 0x9508, 0xFFFF, 0x9508 }; // SBRC, JMP, RET, dado, RET
-    failed += test_map(p_inst, "pulo sobre instrução de 32 bits", { SEGMENT(0, skip) }, "0 1 3 5 | A:0-3 D:4-4 A:5-5");
+    failed += test_map(p_inst, "skip over a 32-bit instruction", { SEGMENT(0, skip) }, "0 1 3 5 | A:0-3 D:4-4 A:5-5");
 
     const unsigned short loop[] = { 0xCFFF, 0x0000 };                           // RJMP para si mesmo
-    failed += test_map(p_inst, "laço infinito", { SEGMENT(0, loop) }, "0 | A:0-0 D:1-1");
+    failed += test_map(p_inst, "infinite loop", { SEGMENT(0, loop) }, "0 | A:0-0 D:1-1");
 
     const unsigned short call[] = { 0xD001, 0xCFFF, 0x9508 };                   // RCALL, RJMP, RET
-    failed += test_map(p_inst, "chamada e retorno", { SEGMENT(0, call) }, "0 1 2 | A:0-2");
+    failed += test_map(p_inst, "call and return", { SEGMENT(0, call) }, "0 1 2 | A:0-2");
 
     const unsigned short outside[] = { 0x940C, 0x1000 };                        // JMP para fora do arquivo
-    failed += test_map(p_inst, "destino fora do arquivo", { SEGMENT(0, outside) }, "0 | A:0-1", 1);
+    failed += test_map(p_inst, "target outside the file", { SEGMENT(0, outside) }, "0 | A:0-1", 1);
 
     const unsigned short last[] = { 0x0000 };                                   // NOP na última word da flash
-    failed += test_map(p_inst, "fim da flash", { SEGMENT(0x3FFF, last) }, "3fff | A:3fff-3fff", 1);
+    failed += test_map(p_inst, "end of flash", { SEGMENT(0x3FFF, last) }, "3fff | A:3fff-3fff", 1);
 
     const unsigned short indirect[] = { 0x9509, 0x9409, 0x9508 };               // ICALL, IJMP, RET
-    failed += test_map(p_inst, "saltos indiretos", { SEGMENT(0, indirect) }, "0 1 | A:0-1 D:2-2", 0, 2);
+    failed += test_map(p_inst, "indirect jumps", { SEGMENT(0, indirect) }, "0 1 | A:0-1 D:2-2", 0, 2);
 
     const unsigned short ret[] = { 0x9508 };
     failed += test_map(p_inst, "bootloader", { SEGMENT(0, ret), SEGMENT(0x3F00, ret), SEGMENT(0x3FFF, ret) },
@@ -223,7 +223,7 @@ int test_partitions(packet_instructions *p_inst) {
         starts += hex_format(v * VECTOR_WORDS, false) + " ";
     }
     table.push_back(0x9518);
-    failed += test_map(p_inst, "tabela de vetores", { make_segment(0, table.data(), table.size()) },
+    failed += test_map(p_inst, "vector table", { make_segment(0, table.data(), table.size()) },
                        starts + "34 | V:0-33 A:34-34");
 
     return failed;
