@@ -4,58 +4,121 @@
 
 #include <iostream>
 #include <iomanip>
-#include <random>
-#include <time.h>
 #include <bitset>
-#include <cstdio>
 #include <string>
+#include <vector>
 #include <algorithm>
-#include <stdlib.h>
 
-#define DEBUG true
-#define IF_DEBUG if(DEBUG)
-
+#include "../headers/readhex.h"
 #include "../headers/instructions.h"
 #include "../headers/init.h"
+#include "../headers/partition.h"
 #include "../headers/test.h"
-#include "../headers/readhex.h"
 
-int main() {
-    srand (time(NULL));
+void print_usage() {
+    std::cerr << "Uso:" << std::endl
+              << "  disassembler <arquivo.hex>                mapeia as partições e desassembla" << std::endl
+              << "  disassembler --partitions <arquivo.hex>   mostra só o mapa de partições" << std::endl
+              << "  disassembler --linear <arquivo.hex>       ignora o mapa e decodifica em sequência" << std::endl
+              << "  disassembler --dump <arquivo.hex>         mostra também as words lidas" << std::endl
+              << "  disassembler --test                       executa os testes internos" << std::endl;
+}
 
-    packet_instructions *p_inst = init_instructions();
+/*
+* Mostra a instrução que começa em pc e devolve o tamanho dela, em words
+*/
+PC print_instruction(packet_instructions *p_inst, const flash_image &flash, PC pc) {
+    inst *i = search_instruction(p_inst, pc, flash.words[pc], long_opcode(flash, pc), has_next_word(flash, pc));
+    PC size = i->pc;
+    std::cout << i->mnemonic_assembly << std::endl;
+    delete i;
+    return size;
+}
 
-    test_instructions(p_inst);
+void print_data(const flash_image &flash, PC pc) {
+    s_instructions none;
+    inst i = inst();
+    print_address(pc);
+    std::cout << std::setw(4) << std::setfill('0') << std::hex << flash.words[pc] << "\t\t" << " "
+              << E_NONE_16(&i, none, flash.words[pc])->mnemonic_assembly << std::endl;
+}
 
+void disassemble_linear(packet_instructions *p_inst, const std::vector<hex_segment> &segments) {
+    flash_image flash = build_flash(segments);
+    for(size_t s = 0; s < segments.size(); ++s)
+        for(size_t w = 0; w < segments[s].words.size();)
+            w += print_instruction(p_inst, flash, segments[s].address + w);
+}
+
+void disassemble_partitions(packet_instructions *p_inst, const std::vector<hex_segment> &segments, const partition_map &map) {
+    flash_image flash = build_flash(segments);
+    for(size_t p = 0; p < map.partitions.size(); ++p) {
+        const partition &part = map.partitions[p];
+        std::cout << std::endl << "; " << partition_name(part.type) << " " << format_range(part) << std::endl;
+
+        for(PC pc = part.first; pc <= part.last;) {
+            if(map.length[pc] != 0) {
+                pc += print_instruction(p_inst, flash, pc);
+            } else {
+                print_data(flash, pc);
+                ++pc;
+            }
+        }
+    }
+}
+
+int run(packet_instructions *p_inst, const std::string &option, const std::string &file_name) {
     std::vector<hex_segment> segments;
 
     try {
-        segments = readHexFile("test_file/blink/build/blink.hex");
+        segments = readHexFile(file_name);
     } catch(const FileException &e) {
-        std::cerr << "[Caught Exception] " << e.what() << std::endl;
+        std::cerr << "Erro: " << e.what() << std::endl;
         return 1;
     }
 
-    IF_DEBUG debugHexFile(segments);
+    if(option == "--dump")
+        debugHexFile(segments);
 
-    for(size_t s = 0; s < segments.size(); ++s) {
-        const std::vector<unsigned short> &words = segments[s].words;
-
-        for(size_t w = 0; w < words.size();) {
-            bool has_next = w + 1 < words.size();
-            std::bitset<16> bitcode_16 = words[w];
-            std::bitset<32> bitcode_32 = (unsigned long) words[w] << 16 | (has_next ? words[w + 1] : 0);
-
-            inst *i = search_instruction(p_inst, segments[s].address + w, bitcode_16, bitcode_32, has_next);
-            w += i->pc;
-            std::cout << i->mnemonic_assembly << std::endl;
-
-            delete i;
-        }
+    if(option == "--linear") {
+        disassemble_linear(p_inst, segments);
+        return 0;
     }
+
+    partition_map map = build_partitions(p_inst, segments);
+    print_partitions(map);
+    if(option != "--partitions")
+        disassemble_partitions(p_inst, segments, map);
+    return 0;
+}
+
+int main(int argc, char *argv[]) {
+    std::string option, file_name;
+    bool valid = true;
+
+    for(int a = 1; a < argc; ++a) {
+        std::string argument = argv[a];
+        std::string &field = argument.compare(0, 2, "--") == 0 ? option : file_name;
+        valid = valid && field.empty();
+        field = argument;
+    }
+
+    if(option == "--test")
+        valid = valid && file_name.empty();
+    else
+        valid = valid && !file_name.empty()
+            && (option.empty() || option == "--partitions" || option == "--linear" || option == "--dump");
+
+    if(!valid) {
+        print_usage();
+        return 2;
+    }
+
+    packet_instructions *p_inst = init_instructions();
+    int result = option == "--test" ? (test_instructions(p_inst) == 0 ? 0 : 1) : run(p_inst, option, file_name);
 
     delete[] p_inst->s;
     delete p_inst;
 
-    return 0;
+    return result;
 }
