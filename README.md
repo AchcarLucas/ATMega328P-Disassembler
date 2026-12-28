@@ -1,87 +1,85 @@
 # ATMega328P-Disassembler
 
-Um disassembler simples para o conjunto de instruções AVR do ATMega328P, escrito em C++.
+A simple disassembler for the AVR instruction set of the ATMega328P, written in C++.
 
-<div align="center">
-  <img src="./preview/image_1.png" width="20%" />
-  <img src="./preview/image_2.png" width="45%" />
-</div>
+## What it does
 
-## O que ele faz
+- Reads Intel HEX (`.hex`) files generated for the ATMega328P
+- Maps the memory partitions: vectors, application, bootloader and data
+- Identifies 16-bit and 32-bit opcodes
+- Translates each instruction into readable AVR assembly
+- Includes a set of internal tests to validate the masks, the decoding and the partition map
 
-- Lê arquivos Intel HEX (`.hex`) gerados para o ATMega328P
-- Identifica opcodes de 16 e 32 bits
-- Traduz cada instrução para assembly AVR legível
-- Inclui um conjunto de testes internos para validar instruções chave
+## Why this project
 
-## Por que este projeto
+This project is useful for:
+- Learning the structure of AVR opcodes
+- Validating the decoding of ATMega328P instructions
+- Studying how a simple disassembler works in C++
 
-Este projeto é útil para:
-- Aprender a estrutura de opcodes AVR
-- Validar decodificação de instruções do ATMega328P
-- Estudar o funcionamento de um desassemblador simples em C++
-
-## Estrutura do repositório
+## Repository structure
 
 - `src/`
-  - `main.cpp` — fluxo principal de leitura, teste e desassemblagem
-  - `readhex.cpp` — parser de arquivo Intel HEX
+  - `main.cpp` — command line and main flow of reading, testing and disassembling
+  - `readhex.cpp` — Intel HEX file parser
 - `headers/`
-  - `instructions.h` — implementa a decodificação `E_*` e a busca de instruções
-  - `init.h` — cadastro de máscaras, verificadores e handlers de instrução
-  - `opcode.h` — definições de máscaras e macros de opcode AVR
-  - `test.h` — testes unitários para instruções
-- `test_file/` — exemplos de HEX gerados a partir de sketches Arduino
-- `docs/` — documentos de referência usados durante o desenvolvimento
-- `ATMega328P-Disassembler.cbp` — projeto Code::Blocks opcional
+  - `instructions.h` — implements the `E_*` decoding and the instruction lookup
+  - `init.h` — registers the instruction masks, checkers and handlers
+  - `opcode.h` — AVR opcode mask and macro definitions
+  - `partition.h` — map of the partitions and of where each instruction starts
+  - `test.h` — unit tests for instructions and partitions
+- `test_file/` — HEX examples generated from Arduino sketches (`empty`, `blink`, `arithmetic`, `button`, `interrupts`, `progmem_table`, `struct_stack`, `serial` and `all_instructions`)
+- `docs/` — reference documents used during development
+- `ATMega328P-Disassembler.cbp` — optional Code::Blocks project
 
-## Como compilar
+## How to build
 
-A forma mais direta é com `g++`:
+The most direct way is with `g++`:
 
 ```bash
 g++ -I headers src/main.cpp src/readhex.cpp -o disassembler
 ```
 
-> Observação: o projeto também inclui um arquivo de configuração do Code::Blocks se preferir usar essa IDE.
+> Note: the project also includes a Code::Blocks configuration file if you prefer to use that IDE.
 
-## Como executar
+## How to run
 
-Basta rodar:
+Just pass the HEX file:
 
 ```bash
-./disassembler
+./disassembler test_file/blink/build/blink.hex
 ```
 
-O binário, por padrão, lê o arquivo `test_file/blink/build/blink.hex`.
+Other options:
 
-Se quiser testar outro arquivo, altere a linha correspondente em `src/main.cpp`:
-
-```cpp
-// bin = readHexFile("test_file/empty/build/empty.hex");
+```bash
+./disassembler --partitions file.hex   # shows only the partition map
+./disassembler --linear file.hex       # ignores the map and decodes in sequence
+./disassembler --dump file.hex         # also shows the words read
+./disassembler --test                  # runs the internal tests
 ```
 
-## Recursos implementados
+## Implemented features
 
-- Suporte a instruções AVR `16-bit` e `32-bit`
-- Handler `E_*` para cada opcode válido
-- Saída textual no formato de assembly
-- Testes automáticos que mostram `PASSED` para cada opcode verificado
+- Support for `16-bit` and `32-bit` AVR instructions
+- `E_*` handler for each ATMega328P instruction
+- Text output in assembly format, with the target address of branches
+- Automated tests (`--test`) that show `PASSED` for each item checked
 
-## Notas técnicas
+## Technical notes
 
-- O parse de HEX é feito em `headers/readhex.h` / `src/readhex.cpp`
-- A decodificação usa `std::bitset` para manipular bits do opcode
-- Os handlers produzem a string de assembly em `inst::mnemonic_assembly`
-- A lógica de busca de instruções está em `headers/instructions.h`
+- HEX parsing is done in `headers/readhex.h` / `src/readhex.cpp`, record by record, with checksum and address verification
+- The HEX file does not say what is code or data: `headers/partition.h` follows the program flow from the vectors and the bootloader to find where each instruction starts. Code called only through a pointer (`ICALL` / `IJMP`) may be shown as not reached
+- Decoding uses `std::bitset` to manipulate the opcode bits
+- The handlers build the assembly string in `inst::mnemonic_assembly`
+- The instruction lookup logic is in `headers/instructions.h`
 
-## Licença
+## License
 
-Licenciado sob a GNU GPL v3.
+Licensed under the GNU GPL v3.
 
-## Referências
+## References
 
 - ATMega328P Datasheet
 - AVR Instruction Set Manual
 - Intel HEX format
-
