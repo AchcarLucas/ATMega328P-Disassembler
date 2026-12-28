@@ -14,7 +14,7 @@ enum record_type {
 
 static FileException lineError(const std::string &file_name, int line, const std::string &reason) {
     std::stringstream stream;
-    stream << file_name << ", line " << line << ": " << reason;
+    stream << file_name << ", linha " << line << ": " << reason;
     return FileException(stream.str());
 }
 
@@ -73,7 +73,7 @@ static std::vector<hex_segment> buildSegments(const std::vector<unsigned char> &
 std::vector<hex_segment> readHexFile(std::string file_name) {
     std::ifstream file(file_name.c_str());
     if(!file)
-        throw FileException("Invalid open file exception " + file_name);
+        throw FileException("não foi possível abrir " + file_name);
 
     std::vector<unsigned char> flash(FLASH_SIZE, 0xFF);
     std::vector<bool> used(FLASH_SIZE, false);
@@ -91,19 +91,19 @@ std::vector<hex_segment> readHexFile(std::string file_name) {
         if(line.empty())
             continue;
         if(line[0] != ':')
-            throw lineError(file_name, number, "record must start with ':'");
+            throw lineError(file_name, number, "o registro deve começar com ':'");
 
         std::vector<unsigned char> bytes;
         if(!unpackLine(line, bytes))
-            throw lineError(file_name, number, "invalid hexadecimal digits");
+            throw lineError(file_name, number, "dígitos hexadecimais inválidos");
         if(bytes.size() < 5 || bytes.size() != bytes[0] + 5u)
-            throw lineError(file_name, number, "wrong record length");
+            throw lineError(file_name, number, "tamanho do registro incorreto");
 
         unsigned char sum = 0;
         for(size_t b = 0; b < bytes.size(); ++b)
             sum += bytes[b];
         if(sum != 0)
-            throw lineError(file_name, number, "wrong checksum");
+            throw lineError(file_name, number, "checksum incorreto");
 
         unsigned int length = bytes[0];
         unsigned int address = bytes[1] << 8 | bytes[2];
@@ -112,11 +112,11 @@ std::vector<hex_segment> readHexFile(std::string file_name) {
 
         switch(type) {
             case RECORD_DATA:
-                if(length > 0 && base + address + length > FLASH_SIZE)
-                    throw lineError(file_name, number, "address outside the 32 KB flash of the ATmega328P");
+                if(length > 0 && (base >= FLASH_SIZE || base + address + length > FLASH_SIZE))
+                    throw lineError(file_name, number, "endereço fora dos 32 KB de flash do ATmega328P");
                 for(unsigned int b = 0; b < length; ++b) {
                     if(used[base + address + b])
-                        throw lineError(file_name, number, "address defined twice");
+                        throw lineError(file_name, number, "endereço definido duas vezes");
                     flash[base + address + b] = data[b];
                     used[base + address + b] = true;
                 }
@@ -127,7 +127,7 @@ std::vector<hex_segment> readHexFile(std::string file_name) {
             case RECORD_SEGMENT_ADDRESS:
             case RECORD_LINEAR_ADDRESS:
                 if(length != 2)
-                    throw lineError(file_name, number, "wrong record length");
+                    throw lineError(file_name, number, "tamanho do registro incorreto");
                 base = (data[0] << 8 | data[1]) << (type == RECORD_LINEAR_ADDRESS ? 16 : 4);
                 break;
             case RECORD_START_SEGMENT:
@@ -135,16 +135,16 @@ std::vector<hex_segment> readHexFile(std::string file_name) {
                 // Endereço de início para o gravador: não faz parte da flash
                 break;
             default:
-                throw lineError(file_name, number, "unknown record type");
+                throw lineError(file_name, number, "tipo de registro desconhecido");
         }
     }
 
     if(!end)
-        throw FileException(file_name + ": end of file record not found");
+        throw FileException(file_name + ": registro de fim de arquivo não encontrado");
 
     std::vector<hex_segment> segments = buildSegments(flash, used);
     if(segments.empty())
-        throw FileException(file_name + ": no data");
+        throw FileException(file_name + ": arquivo sem dados");
     return segments;
 }
 
