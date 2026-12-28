@@ -46,7 +46,7 @@ int main() {
         std::bitset<16> bitcode_16 = bin->at(pc);
         std::bitset<32> bitcode_32 = bin->at(pc) << 16 | bin->at(pc + 1);
 
-        inst *i = search_instruction(p_inst, pc, bitcode_16, bitcode_32);
+        inst *i = search_instruction(p_inst, pc, bitcode_16, bitcode_32, true);
         pc += i->pc;
         instruction_assembler = i->mnemonic_assembly;
 
