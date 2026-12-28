@@ -27,35 +27,34 @@ int main() {
 
     test_instructions(p_inst);
 
-    std::vector<unsigned short> *bin;
+    std::vector<hex_segment> segments;
 
     try {
-        bin = readHexFile("test_file/blink/build/blink.hex");
-        // bin = readHexFile("test_file/empty/build/empty.hex");
-    } catch(FileException e) {
-        std::cout << "[Caught Exception] " << e.what() << std::endl;
+        segments = readHexFile("test_file/blink/build/blink.hex");
+    } catch(const FileException &e) {
+        std::cerr << "[Caught Exception] " << e.what() << std::endl;
         return 1;
     }
 
-    IF_DEBUG debugHexFile(bin);
+    IF_DEBUG debugHexFile(segments);
 
-    std::string instruction_assembler = std::string();
+    for(size_t s = 0; s < segments.size(); ++s) {
+        const std::vector<unsigned short> &words = segments[s].words;
 
-    std::cout << std::endl;
-    for(PC pc = 0; pc < bin->size() - 3;) {
-        std::bitset<16> bitcode_16 = bin->at(pc);
-        std::bitset<32> bitcode_32 = bin->at(pc) << 16 | bin->at(pc + 1);
+        for(size_t w = 0; w < words.size();) {
+            bool has_next = w + 1 < words.size();
+            std::bitset<16> bitcode_16 = words[w];
+            std::bitset<32> bitcode_32 = (unsigned long) words[w] << 16 | (has_next ? words[w + 1] : 0);
 
-        inst *i = search_instruction(p_inst, pc, bitcode_16, bitcode_32, true);
-        pc += i->pc;
-        instruction_assembler = i->mnemonic_assembly;
+            inst *i = search_instruction(p_inst, segments[s].address + w, bitcode_16, bitcode_32, has_next);
+            w += i->pc;
+            std::cout << i->mnemonic_assembly << std::endl;
 
-        std::cout << instruction_assembler << std::endl;
-
-        delete i;
+            delete i;
+        }
     }
 
-    delete bin;
+    delete[] p_inst->s;
     delete p_inst;
 
     return 0;
